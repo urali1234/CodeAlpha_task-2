@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Calculator</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #151922;
+      --accent: #4f8cff;
+      --text: #e9edf1;
+      --muted: #9aa3ad;
+      --danger: #ff5d6c;
+      --success: #3ddc97;
+      --shadow: 0 10px 25px rgba(0,0,0,0.35);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 10% 10%, #141a24 0%, #0b0d12 60%, #06070a 100%), var(--bg);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .calculator {
+      width: min(100%, 380px);
+      background: linear-gradient(180deg, #171c26, #121620);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(255,255,255,0.06);
+      overflow: hidden;
+    }
+
+    .display {
+      padding: 22px 18px 8px 18px;
+      min-height: 112px;
+      display: grid;
+      gap: 10px;
+      justify-items: end;
+      align-content: end;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0));
+    }
+
+    .expression {
+      width: 100%;
+      font-size: clamp(18px, 3.2vw, 20px);
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .current {
+      width: 100%;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(28px, 6vw, 38px);
+      line-height: 1.1;
+      overflow-wrap: anywhere;
+      text-align: right;
+    }
+
+    .ghost-result {
+      font-size: 14px;
+      color: #9cc8ff;
+      opacity: 0.85;
+    }
+
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      padding: 12px;
+      background: rgba(255,255,255,0.02);
+    }
+
+    button.key {
+      appearance: none;
+      border: 0;
+      padding: 16px 12px;
+      font-size: 18px;
+      border-radius: 14px;
+      background: #1a2030;
+      color: var(--text);
+      box-shadow: inset 0 -2px 0 rgba(255,255,255,0.05), 0 8px 20px rgba(0,0,0,0.25);
+      cursor: pointer;
+      transition: transform .06s ease, filter .2s ease, background .2s ease;
+      user-select: none;
+    }
+    button.key:active { transform: translateY(1px) scale(0.99); }
+    button.key:hover { filter: brightness(1.08); }
+
+    .op { background: #20273a; }
+    .accent { background: var(--accent); color: #0a0d14; font-weight: 700; }
+    .danger { background: #2a1520; color: #ffb4bd; }
+
+    .key.wide { grid-column: span 2; }
+
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 8px 0 14px;
+    }
+
+    /* Accessibility focus */
+    .key:focus-visible { outline: 2px solid #9cc8ff; outline-offset: 2px; }
+
+    @media (max-width: 360px) {
+      .keys { gap: 8px; }
+      button.key { padding: 14px 10px; font-size: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="calculator" aria-label="Calculator" role="application">
+    <section class="display" aria-live="polite">
+      <div class="expression" id="expr" title="Expression"></div>
+      <div class="current" id="current">0</div>
+      <div class="ghost-result" id="ghost"></div>
+    </section>
+    <section class="keys" aria-label="Calculator keys">
+      <button class="key danger" data-action="clear" aria-label="Clear (Esc)">C</button>
+      <button class="key" data-action="delete" aria-label="Backspace (⌫)">⌫</button>
+      <button class="key" data-value="(" aria-label="Left parenthesis">(</button>
+      <button class="key" data-value=")" aria-label="Right parenthesis">)</button>
+
+      <button class="key" data-value="7">7</button>
+      <button class="key" data-value="8">8</button>
+      <button class="key" data-value="9">9</button>
+      <button class="key op" data-op="÷" aria-label="Divide">÷</button>
+
+      <button class="key" data-value="4">4</button>
+      <button class="key" data-value="5">5</button>
+      <button class="key" data-value="6">6</button>
+      <button class="key op" data-op="×" aria-label="Multiply">×</button>
+
+      <button class="key" data-value="1">1</button>
+      <button class="key" data-value="2">2</button>
+      <button class="key" data-value="3">3</button>
+      <button class="key op" data-op="−" aria-label="Subtract">−</button>
+
+      <button class="key" data-value="0">0</button>
+      <button class="key" data-value="." aria-label="Decimal">.</button>
+      <button class="key accent wide" data-action="equals" aria-label="Equals (Enter)">=</button>
+      <button class="key op" data-op="+" aria-label="Add">+</button>
+    </section>
+    <div class="footer">Keyboard: 0-9 • + − * / • ( ) • Enter = • Esc clear • Backspace delete</div>
+  </main>
+
+  <script>
+    (function() {
+      const exprEl = document.getElementById('expr');
+      const currentEl = document.getElementById('current');
+      const ghostEl = document.getElementById('ghost');
+      const keys = document.querySelector('.keys');
+
+      let expression = '';
+
+      const isOperator = (ch) => ['+','−','-','×','*','÷','/'].includes(ch);
+
+      function sanitizeInput(str) {
+        // Allow digits, operators, parentheses, decimal point, and spaces
+        return str.replace(/[^0-9+\-−×*÷/(). ]/g, '');
+      }
+
+      function normalizeForEval(str) {
+        return str
+          .replace(/−/g, '-')
+          .replace(/×/g, '*')
+          .replace(/÷/g, '/')
+          .replace(/\b0+(?=\d)/g, '0');
+      }
+
+      function prettify(str) {
+        return str
+          .replace(/\*/g, '×')
+          .replace(/\//g, '÷')
+          .replace(/-/g, '−');
+      }
+
+      function endsWithOperator(str) {
+        return /[+−×÷*/-]$/.test(str.trim());
+      }
+
+      function evaluateExpression(str) {
+        if (!str) return '';
+        const normalized = normalizeForEval(str);
+        // Guard: only safe characters
+        if (/[^0-9+\-*/(). ]/.test(normalized)) return '';
+        try {
+          // Avoid eval; use Function with return
+          const result = Function('"use strict"; return (' + normalized + ')')();
+          if (typeof result === 'number' && isFinite(result)) {
+            return result;
+          }
+        } catch (e) {
+          return '';
+        }
+        return '';
+      }
+
+      function updateGhost() {
+        const showable = endsWithOperator(expression) ? expression.slice(0, -1) : expression;
+        const res = evaluateExpression(showable);
+        ghostEl.textContent = res !== '' && showable ? `= ${res}` : '';
+      }
+
+      function render() {
+        exprEl.textContent = expression ? prettify(expression) : '';
+        currentEl.textContent = expression ? prettify(expression) : '0';
+        updateGhost();
+      }
+
+      function inputValue(v) {
+        v = sanitizeInput(v);
+        if (!v) return;
+
+        // Prevent two operators in a row (treat − and - the same)
+        if (isOperator(v)) {
+          if (!expression || endsWithOperator(expression)) {
+            // Replace previous operator
+            expression = expression.replace(/[+−×÷*/-]+$/,'') + v;
+          } else {
+            expression += v;
+          }
+        } else if (v === '.') {
+          // Prevent multiple decimals in the current number token
+          const lastNumber = expression.split(/[+−×÷*/()-]/).pop();
+          if (!lastNumber.includes('.')) expression += v;
+        } else {
+          expression += v;
+        }
+        render();
+      }
+
+      function deleteOne() {
+        expression = expression.slice(0, -1);
+        render();
+      }
+
+      function clearAll() {
+        expression = '';
+        render();
+      }
+
+      function equalsNow() {
+        const res = evaluateExpression(expression);
+        if (res === '') {
+          // flash invalid
+          currentEl.animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:180});
+          return;
+        }
+        expression = String(res);
+        render();
+      }
+
+      // Button clicks
+      keys.addEventListener('click', (e) => {
+        const btn = e.target.closest('button.key');
+        if (!btn) return;
+        const val = btn.dataset.value;
+        const op = btn.dataset.op;
+        const action = btn.dataset.action;
+        if (val) inputValue(val);
+        else if (op) inputValue(op);
+        else if (action === 'delete') deleteOne();
+        else if (action === 'clear') clearAll();
+        else if (action === 'equals') equalsNow();
+        btn.focus();
+      });
+
+      // Keyboard support
+      window.addEventListener('keydown', (e) => {
+        const { key } = e;
+        if (/^\d$/.test(key)) { inputValue(key); return; }
+        if (['+','-','*','/','(',')'].includes(key)) { inputValue(key); return; }
+        if (key === '.') { inputValue('.'); return; }
+        if (key === 'Enter' || key === '=') { e.preventDefault(); equalsNow(); return; }
+        if (key === 'Backspace') { deleteOne(); return; }
+        if (key === 'Escape') { clearAll(); return; }
+        // Allow lowercase x as multiply shortcut
+        if (key.toLowerCase() === 'x') { inputValue('×'); return; }
+      });
+
+      // Initialize
+      render();
+    })();
+  </script>
+</body>
+</html>
